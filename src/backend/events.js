@@ -3,8 +3,6 @@
 // No changes needed here for affiliate tracking.
 // Affiliate tagging is handled entirely on the thank you page
 // via $w('#thankYouPage').getOrder() + trackAffiliateOrder backend call.
-//
-// This file is unchanged from your original.
 
 import wixData from 'wix-data';
 import { contacts, triggeredEmails } from 'wix-crm-backend';
@@ -36,7 +34,7 @@ async function handleSingleWillOrder(wixOrderNumber, secureOrderId, customerName
         customerEmail,
         formSubmitted:  false,
         status:         'Pending'
-    });
+    }, { suppressAuth: true });
 
     const contactId = await getOrCreateContactId(
         customerEmail,
@@ -58,7 +56,7 @@ async function handleMirrorWillOrder(wixOrderNumber, secureOrderId, customerName
         customerEmail,
         formSubmitted:  false,
         status:         'Pending'
-    });
+    }, { suppressAuth: true });
 
     const contactId = await getOrCreateContactId(
         customerEmail,

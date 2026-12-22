@@ -1,4 +1,4 @@
-import wixData from 'wix-data';
+import { checkWillOrder } from 'backend/submissions.web';
 import { generateAndDeliverWill } from 'backend/willGenerator.web';
 import { session } from 'wix-storage-frontend';
 
@@ -21,21 +21,16 @@ $w.onReady(function () {
         }
 
         try {
-            const results = await wixData.query('WillSubmissions')
-                .eq('orderId', orderId)
-                .eq('willType', 'single')
-                .find();
+            const order = await checkWillOrder(orderId, 'single');
 
-            if (results.items.length === 0) {
+            if (!order.found) {
                 $w('#errorMessage').text = 'Order ID not found. Please check your email or contact us at hello@orbitalwills.co.uk';
                 $w('#errorMessage').show();
                 $w('#alreadySubmittedMessage').hide();
                 return;
             }
 
-            const record = results.items[0];
-
-            if (record.formSubmitted === true) {
+            if (order.formSubmitted) {
                 $w('#alreadySubmittedMessage').text = 'This order has already been completed. Please check your email for your will document.';
                 $w('#alreadySubmittedMessage').show();
                 $w('#errorMessage').hide();

@@ -25,18 +25,3 @@ export const getFormSubmission = webMethod(
         };
     }
 );
-
-export const getAllRecords = webMethod(
-    Permissions.Anyone,
-    async (collectionId) => {
-        const result = await wixData.query(collectionId)
-            .limit(50)
-            .descending('createdDate')
-            .find({ suppressAuth: true });
-
-        return {
-            total: result.totalCount,
-            items: result.items
-        };
-    }
-);

@@ -3,6 +3,7 @@ import wixData from 'wix-data';
 import { mediaManager } from 'wix-media-backend';
 import { contacts, triggeredEmails } from 'wix-crm-backend';
 import { jsPDF } from 'jspdf';
+import { newDownloadKey, willDownloadLink } from 'backend/willLinks';
 
 // ─── CONTACT HELPER ───────────────────────────────────────────
 
@@ -44,16 +45,16 @@ export const generateAndDeliverWill = webMethod(
             record = results.items[0];
 
             // Step 2: Mark formSubmitted immediately — prevents duplicates
-            await wixData.update('WillSubmissions', {
+            record = {
                 ...record,
                 formSubmitted: true,
                 status: 'Processing',
                 submittedAt: new Date()
-            }, { suppressAuth: true });
+            };
+            await wixData.update('WillSubmissions', record, { suppressAuth: true });
 
             // Step 3: Generate PDF(s)
             let pdfBuffers = [];
-            const wixPdfUrls = [];
 
             if (willType === 'single') {
                 const buffer = generateSingleWillPDF(formData);
@@ -66,7 +67,7 @@ export const generateAndDeliverWill = webMethod(
             }
 
             // Step 4: Upload PDF(s) to Wix Media
-            const pdfUrls = [];
+            const wixPdfUrls = [];
 
             for (const { buffer, fileName } of pdfBuffers) {
                 const uploadResult = await mediaManager.upload(
@@ -84,9 +85,20 @@ export const generateAndDeliverWill = webMethod(
                     }
                 );
                 wixPdfUrls.push(uploadResult.fileUrl);
-                const downloadUrl = await mediaManager.getDownloadUrl(uploadResult.fileUrl);
-                pdfUrls.push(downloadUrl);
             }
+
+            // Save the files and their permanent links before any email goes out.
+            // Never email a getDownloadUrl() link: it expires.
+            record = {
+                ...record,
+                downloadKey: record.downloadKey || newDownloadKey(),
+                wixPdfUrl1: wixPdfUrls[0] || '',
+                wixPdfUrl2: wixPdfUrls[1] || ''
+            };
+            const pdfUrls = wixPdfUrls.map((_, i) => willDownloadLink(record, i + 1));
+            record.pdfUrl1 = pdfUrls[0] || '';
+            record.pdfUrl2 = pdfUrls[1] || '';
+            await wixData.update('WillSubmissions', record, { suppressAuth: true });
 
             // Step 5: Send delivery emails
             if (willType === 'single') {
@@ -174,13 +186,7 @@ export const generateAndDeliverWill = webMethod(
             // Step 7: Final CMS update
             await wixData.update('WillSubmissions', {
                 ...record,
-                formSubmitted: true,
                 status: 'Delivered',
-                pdfUrl1: pdfUrls[0] || '',
-                pdfUrl2: pdfUrls[1] || '',
-                wixPdfUrl1: wixPdfUrls[0] || '',
-                wixPdfUrl2: wixPdfUrls[1] || '',
-                submittedAt: new Date(),
                 deliveredAt: new Date()
             }, { suppressAuth: true });
 
@@ -195,7 +201,7 @@ export const generateAndDeliverWill = webMethod(
                         ...record,
                         status: 'Error',
                         errorLog: error.message
-                    });
+                    }, { suppressAuth: true });
                 }
 
                 const adminContactId = await getOrCreateContactId(
